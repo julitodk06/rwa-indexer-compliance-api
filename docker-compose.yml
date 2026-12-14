@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rwa
+      POSTGRES_PASSWORD: rwa_dev_password
+      POSTGRES_DB: rwa_compliance
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rwa -d rwa_compliance"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      RPC_URL: "${RPC_URL:-http://host.docker.internal:8545}"
+      IDENTITY_REGISTRY_ADDRESS: "${IDENTITY_REGISTRY_ADDRESS}"
+      TOKEN_FACTORY_ADDRESS: "${TOKEN_FACTORY_ADDRESS}"
+      DATABASE_URL: "postgresql://rwa:rwa_dev_password@postgres:5432/rwa_compliance"
+      POLL_INTERVAL_MS: "${POLL_INTERVAL_MS:-4000}"
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
